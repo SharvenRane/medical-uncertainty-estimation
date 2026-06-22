@@ -1,91 +1,35 @@
 # Medical Uncertainty Estimation
 
-Monte Carlo Dropout and conformal prediction for uncertainty quantification in medical AI
+A single prediction is not enough when a miss has real consequences. This gives
+a model two honest ways to say how sure it is, so the uncertain cases can be sent
+to a person instead of being trusted blindly.
 
-`uncertainty-quantification` `medical-ai` `conformal-prediction` `bayesian` `pytorch`
+Monte Carlo Dropout keeps dropout switched on at inference and runs the image
+through several times. If the answers jump around, the model is unsure, and the
+spread across those passes is the uncertainty score. Conformal prediction takes a
+different route: it calibrates on a held out set and returns a set of labels
+rather than one, with a real coverage guarantee, so at 90 percent confidence the
+true label lands in the set at least 90 percent of the time, whether or not the
+model was well calibrated to begin with.
 
-## Overview
-
-This repository implements a complete pipeline for **medical uncertainty estimation**, covering
-data preprocessing, model training, evaluation, and deployment.
-
-## Features
-
-- Clean, modular PyTorch implementation
-- Reproducible experiments with MLflow tracking
-- Comprehensive evaluation with standard benchmarks
-- ONNX export for production deployment
-- Detailed documentation and usage examples
-
-## Installation
-
-```bash
-git clone https://github.com/YOUR_USERNAME/medical-uncertainty-estimation.git
-cd medical-uncertainty-estimation
-pip install -r requirements.txt
-```
-
-## Quick Start
+## Using it
 
 ```python
-from src.model import Model
-from src.trainer import Trainer
-from src.config import Config
+from mc_dropout import mc_predict
+mean, std, entropy = mc_predict(model, x, passes=30)   # entropy flags the unsure ones
 
-config = Config.from_yaml("configs/default.yaml")
-model = Model(config)
-trainer = Trainer(model, config)
-trainer.train()
+from conformal import SplitConformalClassifier
+cc = SplitConformalClassifier(alpha=0.1).calibrate(cal_probs, cal_labels)
+sets = cc.predict_set(test_probs)                      # a label set per sample
 ```
 
-## Project Structure
+## Tests
 
 ```
-medical-uncertainty-estimation/
-├── src/
-│   ├── model.py        # Model architecture
-│   ├── dataset.py      # Data loading and preprocessing
-│   ├── trainer.py      # Training loop
-│   ├── evaluate.py     # Evaluation metrics
-│   └── utils.py        # Helper utilities
-├── configs/
-│   └── default.yaml    # Default configuration
-├── notebooks/
-│   └── exploration.ipynb
-├── tests/
-│   └── test_model.py
-├── requirements.txt
-└── README.md
+pip install -r requirements.txt
+pytest tests/ -q
 ```
 
-## Results
-
-| Model | Dataset | Metric | Score |
-|-------|---------|--------|-------|
-| Baseline | Standard | Primary | - |
-| Ours | Standard | Primary | - |
-
-## Usage
-
-```bash
-# Train
-python train.py --config configs/default.yaml
-
-# Evaluate
-python evaluate.py --checkpoint checkpoints/best.pth
-
-# Export to ONNX
-python export.py --checkpoint checkpoints/best.pth
-```
-
-## References
-
-- Relevant papers and resources for medical uncertainty estimation
-
-## License
-
-MIT
-
-# update 1
-
-# update 8
+The tests confirm dropout actually makes the passes differ while plain eval mode
+stays deterministic, and that the conformal sets really do hit their coverage
+target on a held out split.
